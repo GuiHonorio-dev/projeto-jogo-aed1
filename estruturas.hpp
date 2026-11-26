@@ -1,22 +1,8 @@
-// =============================================================================
-//  Estruturas de dados do jogo (implementadas à mão, sem std::list/queue/stack)
-//
-//    Lista<T> ... lista duplamente encadeada  -> a corrente de bolas no trilho
-//    Fila<T> .... fila (FIFO) encadeada       -> a munição do sapo
-//    Pilha<T> ... pilha (LIFO) encadeada      -> reação em cadeia das bombas
-// =============================================================================
 #pragma once
 
 #include <cstddef>
-
-// ----------------------------------------------------------------------------
-//  Lista duplamente encadeada
-//
-//  Cada nó guarda o valor e os ponteiros para o vizinho de trás (anterior) e o
-//  da frente (proximo). Inserir e remover um nó, dado o ponteiro, é O(1).
-//  Os ponteiros para nós continuam válidos enquanto o nó não for removido.
-// ----------------------------------------------------------------------------
 template <typename T>
+
 class Lista {
 public:
     struct No {
@@ -26,12 +12,21 @@ public:
     };
 
     Lista() = default;
-    Lista(const Lista&) = delete;
+    // Cópia profunda (usada pela simulação da dica).
+    Lista(const Lista& outra) {
+        for (No* n = outra.inicio; n; n = n->proximo) inserirFim(n->valor);
+    }
     Lista& operator=(const Lista&) = delete;
     ~Lista() { limpar(); }
 
-    bool vazia() const { return tam == 0; }
-    std::size_t tamanho() const { return tam; }
+    bool vazia() const { 
+        return tam == 0; 
+    }
+
+    std::size_t tamanho() const { 
+        return tam; 
+    }
+
     No* primeiro() const { return inicio; }
     No* ultimo() const { return fim; }
 
@@ -53,7 +48,6 @@ public:
         return no;
     }
 
-    // Insere logo antes de `ref` (que deve pertencer à lista).
     No* inserirAntes(No* ref, const T& valor) {
         if (ref == inicio) return inserirInicio(valor);
         No* no = new No{valor, ref->anterior, ref};
@@ -63,7 +57,6 @@ public:
         return no;
     }
 
-    // Insere logo depois de `ref` (que deve pertencer à lista).
     No* inserirDepois(No* ref, const T& valor) {
         if (ref == fim) return inserirFim(valor);
         No* no = new No{valor, ref, ref->proximo};
@@ -90,6 +83,7 @@ public:
     }
 
     // Permite `for (T& v : lista)`, percorrendo do início para o fim.
+    
     class Iterador {
     public:
         explicit Iterador(No* no) : atual(no) {}
@@ -112,14 +106,14 @@ private:
     std::size_t tam = 0;
 };
 
-// ----------------------------------------------------------------------------
-//  Fila (FIFO) encadeada: entra pelo fim, sai pela frente.
-// ----------------------------------------------------------------------------
 template <typename T>
 class Fila {
 public:
     Fila() = default;
-    Fila(const Fila&) = delete;
+    // Cópia profunda (usada pela simulação da dica).
+    Fila(const Fila& outra) {
+        for (No* n = outra.inicio; n; n = n->proximo) enfileirar(n->valor);
+    }
     Fila& operator=(const Fila&) = delete;
     ~Fila() { limpar(); }
 
@@ -167,8 +161,9 @@ private:
     std::size_t tam = 0;
 };
 
+
 // ----------------------------------------------------------------------------
-//  Pilha (LIFO) encadeada: entra e sai pelo topo.
+//  Pilha (LIFO) encadeada
 // ----------------------------------------------------------------------------
 template <typename T>
 class Pilha {
@@ -182,20 +177,20 @@ public:
     std::size_t tamanho() const { return tam; }
 
     void empilhar(const T& valor) {
-        topo = new No{valor, topo};
+        cabeca = new No{valor, cabeca};
         ++tam;
     }
 
     T desempilhar() {
-        No* no = topo;
+        No* no = cabeca;
         T valor = no->valor;
-        topo = no->abaixo;
+        cabeca = no->abaixo;
         delete no;
         --tam;
         return valor;
     }
 
-    T& olhar() { return topo->valor; }
+    T& topo() { return cabeca->valor; }
 
     void limpar() {
         while (!vazia()) desempilhar();
@@ -206,6 +201,64 @@ private:
         T valor;
         No* abaixo;
     };
-    No* topo = nullptr;
+    No* cabeca = nullptr;
     std::size_t tam = 0;
+};
+
+// ----------------------------------------------------------------------------
+//  Árvore n-ária: cada nó guarda o valor, o pai e uma Lista de filhos.
+//  A árvore é dona dos nós; o destrutor libera tudo sem recursão (usa Pilha).
+// ----------------------------------------------------------------------------
+template <typename T>
+class Arvore {
+public:
+    struct No {
+        T valor;
+        No* pai;
+        Lista<No*> filhos;
+        No(const T& v, No* p) : valor(v), pai(p) {}
+    };
+
+    explicit Arvore(const T& valorRaiz) : inicio(new No(valorRaiz, nullptr)), tam(1) {}
+    Arvore(const Arvore&) = delete;
+    Arvore& operator=(const Arvore&) = delete;
+    ~Arvore() { destruir(); }
+
+    No* raiz() const { return inicio; }
+    std::size_t tamanho() const { return tam; }
+
+    No* adicionarFilho(No* pai, const T& valor) {
+        No* no = new No(valor, pai);
+        pai->filhos.inserirFim(no);
+        ++tam;
+        return no;
+    }
+
+    // Percurso em pós-ordem: os filhos são visitados antes do pai
+    // (a informação "sobe" das folhas para a raiz).
+    template <typename F>
+    void posOrdem(F&& visitar) const { posOrdem(inicio, visitar); }
+
+private:
+    template <typename F>
+    static void posOrdem(No* no, F& visitar) {
+        for (No* filho : no->filhos) posOrdem(filho, visitar);
+        visitar(no);
+    }
+
+    // DFS iterativa com pilha própria: sem estouro de recursão e sem vazamento.
+    void destruir() {
+        Pilha<No*> pendentes;
+        pendentes.empilhar(inicio);
+        while (!pendentes.vazia()) {
+            No* no = pendentes.desempilhar();
+            for (No* filho : no->filhos) pendentes.empilhar(filho);
+            delete no;
+        }
+        inicio = nullptr;
+        tam = 0;
+    }
+
+    No* inicio;
+    std::size_t tam;
 };

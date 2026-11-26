@@ -1,9 +1,9 @@
 CXX = g++
 CXXFLAGS = -std=c++17 -Wall -Wextra -O2
-LIBS = -lsfml-graphics -lsfml-window -lsfml-audio -lsfml-system
+LIBS = -lsfml-graphics -lsfml-window -lsfml-system
 TARGET = jogo
 
-$(TARGET): main.cpp estruturas.hpp
+$(TARGET): main.cpp estruturas.hpp dica.hpp
 	$(CXX) $(CXXFLAGS) main.cpp -o $(TARGET) $(LIBS)
 
 run: $(TARGET)
