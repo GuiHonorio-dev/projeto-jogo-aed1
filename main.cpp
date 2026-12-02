@@ -219,6 +219,7 @@ private:
     void drawBall(int color, sf::Vector2f pos, float dirDeg, int frame, float scale = 1.f);
     void drawChain();
     void drawFrog();
+    void drawQueue();
     void drawOverlay();
     void drawText(const std::string& str, sf::Vector2f pos, unsigned size, sf::Color color, float alignX = 0.5f);
 
@@ -751,6 +752,7 @@ void Game::render() {
     drawChain();
     for (const Shot& s : shots) drawBall(s.color, s.pos, angleDeg(s.vel), 0);
     drawFrog();
+    drawQueue();
     drawHint();
     drawOverlay();
     window.display();
@@ -803,6 +805,43 @@ void Game::drawFrog() {
 
     float dist = MOUTH_DIST * (0.55f + 0.45f * k);
     drawBall(ammo.frente(), FROG_POS + dir * dist, angleDeg(dir), 0, 0.6f + 0.4f * k);
+}
+
+void Game::drawQueue() {
+    // Painel no canto inferior esquerdo com a fila de munição, na ordem em que
+    // as bolas serão cuspidas (a primeira é a que está na boca do sapo).
+    if (state != State::Playing) return;
+    const sf::Color gold(255, 205, 70);
+    const sf::Color light(240, 230, 200);
+    const float spacing = 30.f;
+    const sf::Vector2f panelPos(6.f, 418.f);
+    const sf::Vector2f panelSize(18.f + spacing * static_cast<float>(ammo.tamanho()), 56.f);
+
+    sf::RectangleShape panel(panelSize);
+    panel.setPosition(panelPos);
+    panel.setFillColor(sf::Color(0, 0, 0, 140));
+    panel.setOutlineThickness(2.f);
+    panel.setOutlineColor(sf::Color(255, 205, 70, 160));
+    window.draw(panel);
+
+    drawText("FILA", {panelPos.x + 8.f, panelPos.y + 10.f}, 12, gold, 0.f);
+
+    const float ballY = panelPos.y + 36.f;
+    for (size_t i = 0; i < ammo.tamanho(); ++i) {
+        sf::Vector2f p(panelPos.x + 9.f + spacing * 0.5f + spacing * static_cast<float>(i), ballY);
+        if (i == 0) {
+            // Destaque para a próxima bola a sair.
+            sf::CircleShape ring(13.f);
+            ring.setOrigin({13.f, 13.f});
+            ring.setPosition(p);
+            ring.setFillColor(sf::Color::Transparent);
+            ring.setOutlineThickness(2.f);
+            ring.setOutlineColor(gold);
+            window.draw(ring);
+        }
+        drawBall(ammo.em(i), p, 90.f, 0, 0.75f);
+        drawText(std::to_string(i + 1), {p.x + 9.f, p.y + 9.f}, 9, light);
+    }
 }
 
 void Game::drawHint() {
